@@ -67,8 +67,17 @@ function reply(res, status, body) {
 function route(ctx, fn) {
   return async function handler(req, res) {
     const gate = ctx.get('connection')
-    if (typeof gate?.requestRejection !== 'function') return reply(res, 503, { error: 'connection service is not mounted' })
-    const rejection = gate.requestRejection(req)
+    let rejection
+    if (typeof gate?.admit === 'function') {
+      // dsh 0.3: admit() answers { peer } or { rejection: 401 | 403 | 503 }.
+      const admission = gate.admit(req)
+      rejection = admission !== undefined && admission !== null && 'rejection' in admission ? admission.rejection : undefined
+      if (rejection === undefined && !(admission && 'peer' in admission)) rejection = 403
+    } else if (typeof gate?.requestRejection === 'function') {
+      rejection = gate.requestRejection(req) // dsh 0.2: 401 | 403 | undefined
+    } else {
+      return reply(res, 503, { error: 'connection service is not mounted' })
+    }
     if (rejection !== undefined && rejection !== null && rejection !== false) {
       return reply(res, typeof rejection === 'number' ? rejection : 403, { error: 'request rejected' })
     }

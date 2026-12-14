@@ -169,6 +169,7 @@ test('apply registers under the native id at a lower priority, without declaring
   const specs = []
   plugin.apply({
     effect: (f) => f(),
+    inject: () => {},
     get: () => undefined,
     slots: { inject: (slot, f) => { specs.push(slot); f() }, register: (spec) => { specs.push(spec); return () => {} } },
   })
@@ -178,6 +179,36 @@ test('apply registers under the native id at a lower priority, without declaring
   assert.equal(specs[1].children, undefined)
 })
 
+/** A fake client ctx; `is03` makes the `sessionPanelActivities` service arrive, `early` before the slot is injected. */
+function dropdownState({ is03, early = false }) {
+  const live = new Set()
+  const waiting = []
+  let arrived = false
+  const arrive = () => { arrived = true; waiting.forEach((f) => f()) }
+  const ctx = {
+    effect: (f) => f(),
+    get: () => undefined,
+    inject: (names, f) => { if (names[0] === 'sessionPanelActivities') { waiting.push(f); if (arrived) f() } },
+    slots: {
+      inject: (slot, f) => { f() },
+      register: (spec) => { live.add(spec); return () => { live.delete(spec) } },
+    },
+  }
+  if (is03 && early) arrive()
+  load().apply(ctx)
+  if (is03 && !early) arrive()
+  return live
+}
+
+test('the header dropdown is registered on 0.2 (no sessionPanelActivities service)', () => {
+  assert.equal(dropdownState({ is03: false }).size, 1)
+})
+
+test('the header dropdown is not registered on 0.3, whether the Session panel service arrives before or after the slot', () => {
+  assert.equal(dropdownState({ is03: true, early: true }).size, 0)
+  assert.equal(dropdownState({ is03: true, early: false }).size, 0)
+})
+
 /** Run apply with a fake ctx and return the actions object the registered component carries. */
 function actionsOf(fetchImpl, { archivedIds = [], sessions = {} } = {}) {
   const archiveCalls = []
@@ -185,6 +216,7 @@ function actionsOf(fetchImpl, { archivedIds = [], sessions = {} } = {}) {
   let component
   plugin.apply({
     effect: (f) => f(),
+    inject: () => {},
     get: (name) => (name === 'workspaces' ? { list: { getSnapshot: () => ({ archivedSessionIds: archivedIds }), subscribe: () => () => {} } } : undefined),
     uiWorkspace: { archiveSession: async (id) => { archiveCalls.push(id) } },
     sessions: { refreshProjections: async () => {}, ...sessions },

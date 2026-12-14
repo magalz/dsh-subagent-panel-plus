@@ -113,6 +113,17 @@ test('rejects path-like ids and non-POST', () => withRoot([ID], async (root) => 
   assert.equal(exists(root, ID), true)
 }))
 
+test('dsh 0.3 admit() decides: a { rejection } blocks, a { peer } lets the route run, and admit wins over requestRejection', () => withRoot([ID], async (root) => {
+  const rows = [sub(ID)]
+  for (const [connection, status] of [[{ admit: () => ({ rejection: 403 }) }, 403], [{ admit: () => ({ rejection: 401 }) }, 401], [{ admit: () => ({ rejection: 503 }) }, 503],
+    [{ admit: () => ({}) }, 403], [{ admit: () => ({ rejection: 403 }), requestRejection: () => undefined }, 403]]) {
+    const ctx = fakeCtx({ rows, connection })
+    assert.equal((await call(createExistsHandler(ctx, { root }), { ids: [ID] })).status, status)
+  }
+  const ok = fakeCtx({ rows, connection: { admit: () => ({ peer: {} }), requestRejection: () => 403 } })
+  assert.equal((await call(createExistsHandler(ok, { root }), { ids: [ID] })).status, 200)
+}))
+
 test('the Connection gate decides: a rejection, a missing service or one without requestRejection blocks both routes', () => withRoot([ID], async (root) => {
   const rows = [sub(ID)]
   for (const [connection, status] of [[{ requestRejection: () => 403 }, 403], [{ requestRejection: () => 401 }, 401], [null, 503], [{}, 503]]) {

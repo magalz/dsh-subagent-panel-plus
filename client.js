@@ -636,7 +636,23 @@ window.__ModuleLoader__.load({
         const component = (props) => h(Action, Object.assign({}, props, { actions }))
         // priority -1 shadows the native entry (same id): dsh renders the lowest priority.
         const spec = { name: SLOT, id: NATIVE_ID, order: 10, priority: -1, locale: LOCALE_NS }
-        ctx.slots.inject(SLOT, () => ctx.slots.register(spec, component))
+        // dsh 0.3 moved the native catalog into the Session panel, so there is no native header entry to
+        // shadow and the same registration would add a second dropdown. The `sessionPanelActivities`
+        // service exists only in 0.3 (0.2.2 has no such service; 0.3 dsh-client-ui-subagent index.ts:70
+        // injects it, the Session panel provides it), so its arrival means "0.3": drop the shadow. On 0.2
+        // it never arrives and the shadow stays. DAI-2 ports the dropdown to the Session panel.
+        let off = false
+        let release = null
+        ctx.inject(['sessionPanelActivities'], () => {
+          off = true
+          if (release) { release(); release = null }
+        })
+        ctx.slots.inject(SLOT, () => {
+          if (off) return undefined
+          const disposer = ctx.slots.register(spec, component)
+          release = disposer
+          return disposer
+        })
       },
     }
   },

@@ -51,6 +51,10 @@ DSH's search index, projection cache and archived-session set still hold the rec
 - The breadcrumb switcher inside a subagent session remains native.
 - The icon and menu placement were verified by source review, Node tests and live-browser screenshots (see How it looks); keyboard use was tested personally by the owner.
 
+## dsh 0.3
+
+The plugin loads on dsh 0.3 (`engines.dsh` allows `<0.4.0-0`), and its Host routes use the 0.3 Connection gate (`admit`). The header dropdown is off on 0.3 for now: 0.3 moved the native subagent catalog into the Session panel, so there is no header entry to replace. Porting the dropdown to the Session panel is tracked as DAI-2.
+
 ## Install
 
 In dsh, open **Plugins → Add plugin** and enter `github:magalz/dsh-subagent-panel-plus`; restart DSH if the panel does not appear. The package is a plain ESM bundle with no build step and no runtime dependencies, so a git install needs no `allowBuilds` permission.
