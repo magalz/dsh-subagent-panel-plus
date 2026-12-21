@@ -36,13 +36,13 @@ function fixture(ids) {
   return root
 }
 
-function call(handler, body, { method = 'POST' } = {}) {
+function call(handler, body, { method = 'POST', peer } = {}) {
   return new Promise((done) => {
     const req = (async function* () { yield Buffer.from(JSON.stringify(body)) })()
     req.method = method
     req.headers = { host: '127.0.0.1:1' }
     const res = { setHeader() {}, end(text) { done({ status: this.statusCode, body: JSON.parse(text) }) } }
-    handler(req, res)
+    handler(req, res, peer)
   })
 }
 
@@ -113,15 +113,26 @@ test('rejects path-like ids and non-POST', () => withRoot([ID], async (root) => 
   assert.equal(exists(root, ID), true)
 }))
 
-test('dsh 0.3 admit() decides: a { rejection } blocks, a { peer } lets the route run, and admit wins over requestRejection', () => withRoot([ID], async (root) => {
-  const rows = [sub(ID)]
-  for (const [connection, status] of [[{ admit: () => ({ rejection: 403 }) }, 403], [{ admit: () => ({ rejection: 401 }) }, 401], [{ admit: () => ({ rejection: 503 }) }, 503],
-    [{ admit: () => ({}) }, 403], [{ admit: () => ({ rejection: 403 }), requestRejection: () => undefined }, 403]]) {
-    const ctx = fakeCtx({ rows, connection })
-    assert.equal((await call(createExistsHandler(ctx, { root }), { ids: [ID] })).status, status)
+const OWNER = { principal: { kind: 'owner' } }
+/** The dsh 0.3 service as a plugin sees it: `admit` throws unless the plugin injects its authentication. */
+const gate03 = (extra) => ({ admit() { throw new Error('cannot get property "connection.authentication" without inject') }, ...extra })
+
+test('on dsh 0.3 both routes run for the owner the webserver admitted, and never call admit', () => withRoot([ID], async (root) => {
+  for (const connection of [gate03(), gate03({ requestRejection: () => 403 }), null]) {
+    const ctx = fakeCtx({ rows: [sub(ID, { running: true })], connection })
+    assert.equal((await call(createExistsHandler(ctx, { root }), { ids: [LIVE] }, { peer: OWNER })).status, 200)
+    assert.equal((await call(createDeleteHandler(ctx, { root }), { sessionId: ID }, { peer: OWNER })).status, 409)
   }
-  const ok = fakeCtx({ rows, connection: { admit: () => ({ peer: {} }), requestRejection: () => 403 } })
-  assert.equal((await call(createExistsHandler(ok, { root }), { ids: [ID] })).status, 200)
+}))
+
+test('on dsh 0.3 both routes answer 403 to anyone but the owner, and to a request without a Peer', () => withRoot([ID], async (root) => {
+  for (const peer of [{ principal: { kind: 'share-viewer' } }, { principal: {} }, {}, undefined, null]) {
+    const ctx = fakeCtx({ rows: [sub(ID)], connection: gate03({ requestRejection: () => undefined }) })
+    assert.equal((await call(createDeleteHandler(ctx, { root }), { sessionId: ID }, { peer })).status, 403)
+    assert.equal((await call(createExistsHandler(ctx, { root }), { ids: [ID] }, { peer })).status, 403)
+    assert.deepEqual(ctx.archived, [])
+  }
+  assert.equal(exists(root, ID), true)
 }))
 
 test('the Connection gate decides: a rejection, a missing service or one without requestRejection blocks both routes', () => withRoot([ID], async (root) => {

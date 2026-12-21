@@ -36,7 +36,7 @@ Replace the native subagent list in the DSH session header with a drop-in replac
 5. Keyboard navigation moves focus among rows and does not open a child when the "more" or "sidebar" button has focus.
 6. Archive uses DSH's own archive API and is disabled while the subagent runs.
 7. Delete requires two clicks, refuses a running target or descendant, refuses an id not listed by the session controller, refuses a folder without a session log, archives before removing files, and removes only the target and descendant folders.
-8. Both routes pass DSH's Connection gate, fail closed when the gate or workspace registry is absent, and reject non-POST requests and oversized bodies.
+8. Both routes pass DSH's access check (on 0.3, only the owner's admitted peer), fail closed when the check or workspace registry is absent, and reject non-POST requests and oversized bodies.
 9. `exists` never reports a running or loaded session as missing and reports nothing when the disk read is incomplete or the root is empty.
 10. Uninstalling the bundle restores the native chip.
 11. All tracked code, metadata, tests and documentation are in English.
@@ -47,7 +47,8 @@ Replace the native subagent list in the DSH session header with a drop-in replac
 |---|---|
 | Session controller unavailable or times out | Delete refuses; the row stays; no files are removed. |
 | Connection service not mounted | Both routes answer `503`; no operation runs. |
-| Origin/Host mismatch or missing browser credential | Connection gate rejects; no operation runs. |
+| Origin/Host mismatch or missing browser credential | DSH's access check rejects; no operation runs. |
+| On 0.3, a peer that is not the owner, or none | `403`; no operation runs. |
 | Target id malformed, path-like or not listed | `400`/`404`; no archive, no delete. |
 | Target or descendant is running | `409`; no archive, no delete. |
 | Target is not a subagent origin | `403`; no archive, no delete. |

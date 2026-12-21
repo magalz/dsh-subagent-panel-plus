@@ -39,7 +39,7 @@ The whole flow — opening the panel, opening a subagent in the right sidebar an
 
 DSH has no permanent delete for sessions, so the Host half removes `<sessions root>/<project>/<id>/` itself. It refuses when the id is not a listed subagent, when the target or a descendant is running, when the target is not a subagent origin, or when the folder has no session log. The root is `<DSH_HOME or ~/.dsh>/sessions`. Folders reached through a link are never followed.
 
-Both Host routes go through DSH's own Connection gate, so another web page cannot call them; the gate and the workspace registry failing closed means no delete happens. A companion `exists` route lets the list hide sessions whose folder is gone, whoever removed it. It never hides a running or loaded session and reports nothing when the disk read is incomplete, so a deleted subagent stays gone in every browser.
+Both Host routes go through DSH's own access check, so another web page cannot call them, and on DSH 0.3 only the owner can: a viewer of a shared session is refused. The check and the workspace registry failing closed means no delete happens. A companion `exists` route lets the list hide sessions whose folder is gone, whoever removed it. It never hides a running or loaded session and reports nothing when the disk read is incomplete, so a deleted subagent stays gone in every browser.
 
 DSH's search index, projection cache and archived-session set still hold the record of a deleted session, and its parent's log still names it. It can appear as an empty entry in other session lists. A deletion is permanent on disk and cannot be undone.
 
@@ -53,7 +53,7 @@ DSH's search index, projection cache and archived-session set still hold the rec
 
 ## dsh 0.3
 
-The plugin loads on dsh 0.3 (`engines.dsh` allows `<0.4.0-0`), and its Host routes use the 0.3 Connection gate (`admit`). The header dropdown is off on 0.3 for now: 0.3 moved the native subagent catalog into the Session panel, so there is no header entry to replace. Porting the dropdown to the Session panel is tracked as DAI-2.
+The plugin loads on dsh 0.3 (`engines.dsh` allows `<0.4.0-0`), and its Host routes accept only the owner's requests, from the peer the 0.3 web server admits and passes to them. The header dropdown is off on 0.3 for now: 0.3 moved the native subagent catalog into the Session panel, so there is no header entry to replace. Porting the dropdown to the Session panel is tracked as DAI-2.
 
 ## Install
 
