@@ -46,7 +46,7 @@ Replace the native subagent list in the DSH session header with a drop-in replac
 | Failure | Required behavior |
 |---|---|
 | Session controller unavailable or times out | Delete refuses; the row stays; no files are removed. |
-| Connection service not mounted | Both routes answer `503`; no operation runs. |
+| Connection service not mounted and no peer admitted | Both routes answer `503`; no operation runs. |
 | Origin/Host mismatch or missing browser credential | DSH's access check rejects; no operation runs. |
 | On 0.3, a peer that is not the owner, or none | `403`; no operation runs. |
 | Target id malformed, path-like or not listed | `400`/`404`; no archive, no delete. |
