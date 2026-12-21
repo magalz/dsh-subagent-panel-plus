@@ -127,12 +127,19 @@ test('on dsh 0.3 both routes run for the owner the webserver admitted, and never
 
 test('on dsh 0.3 both routes answer 403 to anyone but the owner, and to a request without a Peer', () => withRoot([ID], async (root) => {
   for (const peer of [{ principal: { kind: 'share-viewer' } }, { principal: {} }, {}, undefined, null]) {
-    const ctx = fakeCtx({ rows: [sub(ID)], connection: gate03({ requestRejection: () => undefined }) })
+    const ctx = fakeCtx({ rows: [sub(ID)], connection: gate03(peer ? { requestRejection: () => undefined } : {}) })
     assert.equal((await call(createDeleteHandler(ctx, { root }), { sessionId: ID }, { peer })).status, 403)
     assert.equal((await call(createExistsHandler(ctx, { root }), { ids: [ID] }, { peer })).status, 403)
     assert.deepEqual(ctx.archived, [])
   }
   assert.equal(exists(root, ID), true)
+}))
+
+test('on dsh 0.2.2, whose service has both methods and passes no Peer, requestRejection decides', () => withRoot([ID], async (root) => {
+  for (const [rejection, status] of [[undefined, 200], [401, 401], [403, 403]]) {
+    const ctx = fakeCtx({ rows: [sub(ID)], connection: gate03({ requestRejection: () => rejection }) })
+    assert.equal((await call(createExistsHandler(ctx, { root }), { ids: [ID] })).status, status)
+  }
 }))
 
 test('the Connection gate decides: a rejection, a missing service or one without requestRejection blocks both routes', () => withRoot([ID], async (root) => {

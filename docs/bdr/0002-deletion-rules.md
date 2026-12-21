@@ -14,4 +14,4 @@ Business rules enforced by `host.js` and mirrored in the Client menu. The Host i
 | BDR-015 | A directory reached through a link is never followed and makes the disk read incomplete. | No row is hidden and no delete target is inferred from a linked folder. |
 | BDR-016 | Delete requires two clicks in the Client; the first click arms for four seconds. | A single click never deletes. |
 | BDR-017 | Archive and delete are disabled while the subagent runs, and a Host refusal is shown in the open menu. | The row stays and the user sees the reason. |
-| BDR-018 | Every route passes DSH's Connection gate and accepts POST only. | `503` when the gate is missing; gate rejection otherwise; `405` for other methods. |
+| BDR-018 | Every route passes DSH's access check and accepts POST only. On DSH 0.3 only the owner may call it: a viewer of a shared session is refused (decided 2026-12-21). | `503` when the check is missing; its rejection on 0.2; `403` on 0.3 for a peer that is not the owner, or none; `405` for other methods. |

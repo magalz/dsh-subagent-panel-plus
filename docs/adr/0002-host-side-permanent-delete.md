@@ -10,7 +10,7 @@ DSH offers archive for sessions but no permanent delete. The Web Client cannot r
 
 Expose `POST /dsh-subagent-panel-plus/delete` from the Host half. The handler:
 
-1. passes DSH's `connection` gate first and fails closed if the service is missing;
+1. passes DSH's access check first and fails closed if it is missing. On 0.2 that is the `connection` service's `requestRejection`. On 0.3 the web server authenticates the route and passes the admitted peer to the handler, which accepts only the owner (updated 2026-12-21);
 2. validates the id shape and rejects path traversal;
 3. reads the session list through `sessionController`;
 4. requires the target and every descendant to be listed subagents and not running;

@@ -69,10 +69,12 @@ function route(ctx, fn) {
   return async function handler(req, res, peer) {
     const gate = ctx.get('connection')
     let rejection
-    if (peer || typeof gate?.admit === 'function') {
-      rejection = peer?.principal?.kind === 'owner' ? undefined : 403 // dsh 0.3: the Peer the webserver admitted
+    if (peer) {
+      rejection = peer.principal?.kind === 'owner' ? undefined : 403 // dsh 0.3: the Peer the webserver admitted
     } else if (typeof gate?.requestRejection === 'function') {
       rejection = gate.requestRejection(req) // dsh 0.2: 401 | 403 | undefined
+    } else if (typeof gate?.admit === 'function') {
+      rejection = 403 // dsh 0.3 without a Peer
     } else {
       return reply(res, 503, { error: 'connection service is not mounted' })
     }
