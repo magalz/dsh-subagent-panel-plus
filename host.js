@@ -13,9 +13,10 @@
  * `exists` lets the list hide sessions whose folder is gone, whoever removed it; it never reports a
  * session the controller lists as running or loaded, nor anything when the disk read was incomplete.
  *
- * Every request goes through dsh's own Connection gate (Host and Origin on this server's exact
- * authority, browser cookie), the one dsh applies to its other web routes; without that service
- * the routes refuse.
+ * Only the owner of this dsh may call them. On dsh 0.3 the webserver authenticates the request and
+ * passes the admitted Peer; any principal but `owner` (a shared session's viewer) and a request
+ * without a Peer answer 403. On 0.2 the Connection gate decides (Host and Origin on this server's
+ * exact authority, browser cookie). Without either the routes refuse.
  *
  * The sessions root is <DSH_HOME or ~/.dsh>/sessions, the same path dsh-base mounts the persistence
  * backend on. The window between the running check and the archive is small but not zero.
@@ -61,20 +62,19 @@ function reply(res, status, body) {
 }
 
 /**
- * Wrap a POST route: dsh's Connection gate first (fails closed when the service is missing), then the
+ * Wrap a POST route: dsh's access check first (fails closed when the service is missing), then the
  * method, then the JSON body, and any throw becomes a 500. `fn(body)` answers with [status, body].
  */
 function route(ctx, fn) {
-  return async function handler(req, res) {
+  return async function handler(req, res, peer) {
     const gate = ctx.get('connection')
     let rejection
-    if (typeof gate?.admit === 'function') {
-      // dsh 0.3: admit() answers { peer } or { rejection: 401 | 403 | 503 }.
-      const admission = gate.admit(req)
-      rejection = admission !== undefined && admission !== null && 'rejection' in admission ? admission.rejection : undefined
-      if (rejection === undefined && !(admission && 'peer' in admission)) rejection = 403
+    if (peer) {
+      rejection = peer.principal?.kind === 'owner' ? undefined : 403 // dsh 0.3: the Peer the webserver admitted
     } else if (typeof gate?.requestRejection === 'function') {
       rejection = gate.requestRejection(req) // dsh 0.2: 401 | 403 | undefined
+    } else if (typeof gate?.admit === 'function') {
+      rejection = 403 // dsh 0.3 without a Peer
     } else {
       return reply(res, 503, { error: 'connection service is not mounted' })
     }
